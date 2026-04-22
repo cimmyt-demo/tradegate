@@ -496,6 +496,28 @@
       border-radius: 2px;
     }
 
+    /* ─── Points pip badges ─── */
+    .pts-pip {
+      font-family: var(--mono);
+      font-size: .62rem;
+      padding: .15rem .45rem;
+      border-radius: 2px;
+      white-space: nowrap;
+      flex-shrink: 0;
+      align-self: center;
+      margin-left: .25rem;
+    }
+    .pip-critical {
+      background: rgba(255,61,113,.12);
+      color: var(--accent2);
+      border: 1px solid rgba(255,61,113,.35);
+    }
+    .pip-standard {
+      background: rgba(0,229,255,.07);
+      color: var(--muted);
+      border: 1px solid rgba(0,229,255,.15);
+    }
+
     /* responsive */
     @media (max-width: 600px) {
       #score-card { flex-direction: column; align-items: flex-start; gap: 1rem; }
@@ -510,7 +532,7 @@
   <header>
     <div class="logo-tag">Pre-Trade Protocol</div>
     <h1>Trade<span>Gate</span></h1>
-    <p>Complete the checklist before placing any trade. Minimum score: <strong style="color:var(--accent)">7 / 10</strong> to proceed.</p>
+    <p>Complete the checklist before placing any trade. Minimum score: <strong style="color:var(--accent)">13 / 18</strong> to proceed.</p>
   </header>
 
   <!-- Live Score Card -->
@@ -547,12 +569,12 @@
     <div class="field-group">
       <label>Trades lost today</label>
       <input type="number" id="inp-losses" min="0" placeholder="e.g. 2" oninput="handleInputChange()"/>
-      <div class="auto-flag" id="flag-losses">⚠ Too many consecutive losses. Step away.</div>
+      <div class="auto-flag" id="flag-losses">⚠ Consecutive losses detected — heavy penalty applied.</div>
     </div>
     <div class="field-group">
       <label>Total P&L lost today ($)</label>
       <input type="number" id="inp-pnl" min="0" placeholder="e.g. 150" oninput="handleInputChange()"/>
-      <div class="auto-flag" id="flag-pnl">⚠ Daily loss limit at risk. Review your rules.</div>
+      <div class="auto-flag" id="flag-pnl">⚠ Drawdown threshold breached — penalty applied.</div>
     </div>
     <div class="field-group">
       <label>Daily loss limit ($)</label>
@@ -726,26 +748,45 @@
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
 <script>
-  const CHECKS = ['chasing','revenge','hyper','opposite','setup','sl','rr','size','news','calm'];
-  const THRESHOLD = 7;
+  const CHECKS = [
+    { id: 'chasing',  pts: 3, tier: 'CRITICAL' },
+    { id: 'revenge',  pts: 3, tier: 'CRITICAL' },
+    { id: 'hyper',    pts: 1, tier: 'STANDARD' },
+    { id: 'opposite', pts: 3, tier: 'CRITICAL' },
+    { id: 'setup',    pts: 1, tier: 'STANDARD' },
+    { id: 'sl',       pts: 1, tier: 'STANDARD' },
+    { id: 'rr',       pts: 1, tier: 'STANDARD' },
+    { id: 'size',     pts: 1, tier: 'STANDARD' },
+    { id: 'news',     pts: 1, tier: 'STANDARD' },
+    { id: 'calm',     pts: 3, tier: 'CRITICAL' },
+  ];
+  const MAX_SCORE = CHECKS.reduce(function(s,c){ return s + c.pts; }, 0); // 18
+  const THRESHOLD = 13; // ~72% of max
   const CIRC = 2 * Math.PI * 45;
 
-  // Wire up each check-item row: clicking anywhere on the row toggles its checkbox
   document.addEventListener('DOMContentLoaded', function () {
-    CHECKS.forEach(function(id) {
-      const row = document.getElementById('ci-' + id);
-      const cb  = document.getElementById(id);
+    // Update total display and threshold note
+    document.getElementById('score-total').textContent = '/ ' + MAX_SCORE;
+    var threshEl = document.querySelector('.threshold-note');
+    if (threshEl) threshEl.innerHTML = 'Pass threshold: <span>≥ ' + THRESHOLD + ' / ' + MAX_SCORE + '</span>';
 
-      // Init dash
-      document.getElementById('score-ring').style.strokeDasharray  = CIRC;
-      document.getElementById('score-ring').style.strokeDashoffset = CIRC;
+    // Init ring
+    document.getElementById('score-ring').style.strokeDasharray  = CIRC;
+    document.getElementById('score-ring').style.strokeDashoffset = CIRC;
+
+    // Stamp point pips and wire clicks
+    CHECKS.forEach(function(c) {
+      var row = document.getElementById('ci-' + c.id);
+      var cb  = document.getElementById(c.id);
+
+      // Add pts pip badge
+      var pip = document.createElement('span');
+      pip.className = 'pts-pip ' + (c.tier === 'CRITICAL' ? 'pip-critical' : 'pip-standard');
+      pip.textContent = '+' + c.pts + 'pt' + (c.pts > 1 ? 's' : '');
+      row.appendChild(pip);
 
       row.addEventListener('click', function(e) {
-        // If user clicked directly on the checkbox, let the browser handle the check state,
-        // then update UI. If they clicked elsewhere on the row, manually toggle.
-        if (e.target !== cb) {
-          cb.checked = !cb.checked;
-        }
+        if (e.target !== cb) { cb.checked = !cb.checked; }
         row.classList.toggle('checked', cb.checked);
         refreshScore();
       });
@@ -766,40 +807,59 @@
   });
 
   function refreshScore() {
-    let score = 0;
-    CHECKS.forEach(function(id) {
-      if (document.getElementById(id).checked) score++;
+    var score = 0;
+    CHECKS.forEach(function(c) {
+      if (document.getElementById(c.id).checked) score += c.pts;
     });
 
-    const trades = parseInt(document.getElementById('inp-trades').value) || 0;
-    const losses = parseInt(document.getElementById('inp-losses').value) || 0;
-    const pnl    = parseFloat(document.getElementById('inp-pnl').value)  || 0;
-    const limit  = parseFloat(document.getElementById('inp-limit').value)|| 0;
+    var trades  = parseInt(document.getElementById('inp-trades').value)  || 0;
+    var losses  = parseInt(document.getElementById('inp-losses').value)  || 0;
+    var pnl     = parseFloat(document.getElementById('inp-pnl').value)   || 0;
+    var limit   = parseFloat(document.getElementById('inp-limit').value) || 0;
 
-    let penalty = 0;
-    if (trades >= 6)                        penalty++;
-    if (losses >= 3)                        penalty++;
-    if (limit > 0 && pnl >= limit * 0.75)  penalty++;
+    var penalty = 0;
 
-    const final = Math.max(0, Math.min(10, score - penalty));
+    // ── Trades placed today (overtrading risk) ──
+    if (trades >= 8)      penalty += 3;
+    else if (trades >= 6) penalty += 2;
+    else if (trades >= 4) penalty += 1;
+
+    // ── Consecutive losses — HEAVY weight ──
+    // 1 loss = 0, 2 losses = -2, 3 losses = -4, 4+ losses = -6
+    if      (losses >= 4) penalty += 6;
+    else if (losses >= 3) penalty += 4;
+    else if (losses >= 2) penalty += 2;
+
+    // ── Drawdown % of daily limit — HEAVY weight ──
+    // Only applies when a limit is set
+    if (limit > 0) {
+      var pct = pnl / limit;
+      if      (pct >= 0.90) penalty += 6;   // 90%+ of limit burned → max penalty
+      else if (pct >= 0.75) penalty += 4;   // 75–89%
+      else if (pct >= 0.50) penalty += 2;   // 50–74%
+      else if (pct >= 0.25) penalty += 1;   // 25–49%
+    }
+
+    var final = Math.max(0, Math.min(MAX_SCORE, score - penalty));
+    var borderline = Math.round(MAX_SCORE * 0.55); // ~10
 
     // Ring
-    const ring  = document.getElementById('score-ring');
-    const numEl = document.getElementById('score-number');
-    ring.style.strokeDashoffset = CIRC - (final / 10) * CIRC;
+    var ring  = document.getElementById('score-ring');
+    var numEl = document.getElementById('score-number');
+    ring.style.strokeDashoffset = CIRC - (final / MAX_SCORE) * CIRC;
     numEl.textContent = final;
 
-    const color = final >= THRESHOLD ? 'var(--pass)' : final >= 5 ? 'var(--warn)' : 'var(--accent2)';
+    var color = final >= THRESHOLD ? 'var(--pass)' : final >= borderline ? 'var(--warn)' : 'var(--accent2)';
     ring.style.stroke  = color;
     numEl.style.color  = color;
 
     // Verdict live
-    const vt = document.getElementById('verdict-text');
-    const vs = document.getElementById('verdict-sub');
+    var vt = document.getElementById('verdict-text');
+    var vs = document.getElementById('verdict-sub');
     if (final >= THRESHOLD) {
       vt.textContent = 'LOOKING GOOD';   vt.style.color = 'var(--pass)';
       vs.textContent = 'Conditions favour placing the trade.';
-    } else if (final >= 5) {
+    } else if (final >= borderline) {
       vt.textContent = 'BORDERLINE';     vt.style.color = 'var(--warn)';
       vs.textContent = 'Address the red flags before entering.';
     } else {
@@ -807,24 +867,43 @@
       vs.textContent = 'Too many rules violated. Stand down.';
     }
 
-    // Progress bar
-    const answered = CHECKS.filter(function(id){ return document.getElementById(id).checked; }).length;
-    const pb = document.getElementById('progress-bar');
-    pb.style.width      = (answered / CHECKS.length * 100) + '%';
+    // Progress bar — based on weighted score earned vs max
+    var pb = document.getElementById('progress-bar');
+    pb.style.width      = (score / MAX_SCORE * 100) + '%';
     pb.style.background = color;
 
     return final;
   }
 
   function handleInputChange() {
-    const trades = parseInt(document.getElementById('inp-trades').value) || 0;
-    const losses = parseInt(document.getElementById('inp-losses').value) || 0;
-    const pnl    = parseFloat(document.getElementById('inp-pnl').value)  || 0;
-    const limit  = parseFloat(document.getElementById('inp-limit').value)|| 0;
+    var trades = parseInt(document.getElementById('inp-trades').value)  || 0;
+    var losses = parseInt(document.getElementById('inp-losses').value)  || 0;
+    var pnl    = parseFloat(document.getElementById('inp-pnl').value)   || 0;
+    var limit  = parseFloat(document.getElementById('inp-limit').value) || 0;
 
-    setFlag('flag-trades', trades >= 6);
-    setFlag('flag-losses', losses >= 3);
-    setFlag('flag-pnl',    limit > 0 && pnl >= limit * 0.75);
+    // Trades flag
+    setFlag('flag-trades', trades >= 4);
+    if (trades >= 8)      document.getElementById('flag-trades').textContent = '⚠ Overtrading badly — -3pts penalty applied.';
+    else if (trades >= 6) document.getElementById('flag-trades').textContent = '⚠ High trade count — -2pts penalty applied.';
+    else if (trades >= 4) document.getElementById('flag-trades').textContent = '⚠ Watch your frequency — -1pt penalty applied.';
+
+    // Losses flag — graduated heavy weight
+    setFlag('flag-losses', losses >= 2);
+    if      (losses >= 4) document.getElementById('flag-losses').textContent = '🔴 4+ losses — DANGER. -6pts. Stop trading now.';
+    else if (losses >= 3) document.getElementById('flag-losses').textContent = '🔴 3 losses in a row — serious risk. -4pts applied.';
+    else if (losses >= 2) document.getElementById('flag-losses').textContent = '⚠ 2 consecutive losses — -2pts penalty applied.';
+
+    // Drawdown % flag — graduated heavy weight
+    var showDd = false;
+    if (limit > 0 && pnl > 0) {
+      var pct = pnl / limit;
+      showDd = pct >= 0.25;
+      if      (pct >= 0.90) document.getElementById('flag-pnl').textContent = '🔴 90%+ of daily limit lost — -6pts. STOP TRADING.';
+      else if (pct >= 0.75) document.getElementById('flag-pnl').textContent = '🔴 75%+ of limit burned — -4pts penalty applied.';
+      else if (pct >= 0.50) document.getElementById('flag-pnl').textContent = '⚠ 50%+ of limit reached — -2pts penalty applied.';
+      else if (pct >= 0.25) document.getElementById('flag-pnl').textContent = '⚠ 25%+ of limit used — -1pt penalty applied.';
+    }
+    setFlag('flag-pnl', showDd);
 
     refreshScore();
   }
@@ -834,10 +913,11 @@
   }
 
   function runVerdict() {
-    const score  = refreshScore();
-    const banner = document.getElementById('result-banner');
-    const title  = document.getElementById('result-title');
-    const msg    = document.getElementById('result-msg');
+    var score      = refreshScore();
+    var borderline = Math.round(MAX_SCORE * 0.55);
+    var banner     = document.getElementById('result-banner');
+    var title      = document.getElementById('result-title');
+    var msg        = document.getElementById('result-msg');
 
     banner.classList.remove('go','no-go','caution');
     banner.classList.add('show');
@@ -845,24 +925,24 @@
     if (score >= THRESHOLD) {
       banner.classList.add('go');
       title.textContent = '✓ CLEAR TO TRADE';
-      msg.textContent   = 'Score ' + score + '/10 — Your checklist passes the threshold. Enter with discipline. Respect your stop.';
-    } else if (score >= 5) {
+      msg.textContent   = 'Score ' + score + '/' + MAX_SCORE + ' — Your checklist passes the threshold. Enter with discipline. Respect your stop.';
+    } else if (score >= borderline) {
       banner.classList.add('caution');
       title.textContent = '⚠ PROCEED WITH CAUTION';
-      msg.textContent   = 'Score ' + score + '/10 — You\'re close but not there yet. Consider reducing size by 50% or skipping this trade.';
+      msg.textContent   = 'Score ' + score + '/' + MAX_SCORE + ' — You\'re close but not there yet. Consider reducing size by 50% or skipping this trade.';
     } else {
       banner.classList.add('no-go');
       title.textContent = '✕ DO NOT PLACE THIS TRADE';
-      msg.textContent   = 'Score ' + score + '/10 — Too many rules violated. Walk away. Protect your capital. Another setup will come.';
+      msg.textContent   = 'Score ' + score + '/' + MAX_SCORE + ' — Too many rules violated. Walk away. Protect your capital. Another setup will come.';
     }
 
     banner.scrollIntoView({ behavior: 'smooth', block: 'center' });
   }
 
   function resetAll() {
-    CHECKS.forEach(function(id) {
-      document.getElementById(id).checked = false;
-      document.getElementById('ci-' + id).classList.remove('checked');
+    CHECKS.forEach(function(c) {
+      document.getElementById(c.id).checked = false;
+      document.getElementById('ci-' + c.id).classList.remove('checked');
     });
     ['inp-trades','inp-losses','inp-pnl','inp-limit'].forEach(function(id) {
       document.getElementById(id).value = '';
@@ -870,7 +950,7 @@
     ['flag-trades','flag-losses','flag-pnl'].forEach(function(id) {
       setFlag(id, false);
     });
-    const ring = document.getElementById('score-ring');
+    var ring = document.getElementById('score-ring');
     ring.style.strokeDashoffset = CIRC;
     ring.style.stroke           = 'var(--accent)';
     document.getElementById('score-number').textContent  = '0';

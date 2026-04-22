@@ -1,0 +1,887 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>TradeGate — Pre-Trade Checklist</title>
+  <link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Barlow:wght@300;400;600;700;900&display=swap" rel="stylesheet"/>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet"/>
+  <style>
+    :root {
+      --bg:        #080c10;
+      --panel:     #0d1318;
+      --border:    #1a2530;
+      --accent:    #00e5ff;
+      --accent2:   #ff3d71;
+      --warn:      #ffaa00;
+      --pass:      #00e676;
+      --text:      #cdd9e5;
+      --muted:     #4a6070;
+      --mono:      'Share Tech Mono', monospace;
+      --sans:      'Barlow', sans-serif;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* ─── Grid background ─── */
+    body::before {
+      content: '';
+      position: fixed; inset: 0;
+      background-image:
+        linear-gradient(rgba(0,229,255,.025) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(0,229,255,.025) 1px, transparent 1px);
+      background-size: 40px 40px;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* ─── Scanline overlay ─── */
+    body::after {
+      content: '';
+      position: fixed; inset: 0;
+      background: repeating-linear-gradient(
+        0deg,
+        transparent,
+        transparent 2px,
+        rgba(0,0,0,.08) 2px,
+        rgba(0,0,0,.08) 4px
+      );
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .wrapper {
+      position: relative;
+      z-index: 1;
+      max-width: 860px;
+      margin: 0 auto;
+      padding: 2.5rem 1.25rem 4rem;
+    }
+
+    /* ─── Header ─── */
+    header {
+      text-align: center;
+      margin-bottom: 2.8rem;
+    }
+    .logo-tag {
+      display: inline-block;
+      font-family: var(--mono);
+      font-size: .7rem;
+      letter-spacing: .25em;
+      color: var(--accent);
+      border: 1px solid var(--accent);
+      padding: .2rem .7rem;
+      margin-bottom: 1rem;
+      text-transform: uppercase;
+    }
+    header h1 {
+      font-size: clamp(2rem, 6vw, 3.4rem);
+      font-weight: 900;
+      text-transform: uppercase;
+      letter-spacing: -.01em;
+      line-height: 1;
+      color: #fff;
+    }
+    header h1 span { color: var(--accent); }
+    header p {
+      margin-top: .6rem;
+      font-size: .9rem;
+      color: var(--muted);
+      letter-spacing: .05em;
+    }
+
+    /* ─── Score meter ─── */
+    #score-card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 1.5rem 2rem;
+      margin-bottom: 2rem;
+      display: flex;
+      align-items: center;
+      gap: 2rem;
+      flex-wrap: wrap;
+    }
+    .score-circle {
+      position: relative;
+      width: 100px;
+      height: 100px;
+      flex-shrink: 0;
+    }
+    .score-circle svg { transform: rotate(-90deg); }
+    .score-circle circle {
+      fill: none;
+      stroke-width: 6;
+      stroke-linecap: round;
+    }
+    .score-track { stroke: var(--border); }
+    #score-ring {
+      stroke: var(--accent);
+      stroke-dasharray: 283;
+      stroke-dashoffset: 283;
+      transition: stroke-dashoffset .6s cubic-bezier(.4,0,.2,1), stroke .4s;
+    }
+    .score-label {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      font-family: var(--mono);
+    }
+    #score-number {
+      font-size: 1.6rem;
+      font-weight: 700;
+      color: #fff;
+      line-height: 1;
+      transition: color .4s;
+    }
+    #score-total {
+      font-size: .65rem;
+      color: var(--muted);
+    }
+    .score-meta { flex: 1; min-width: 200px; }
+    .score-meta h2 {
+      font-size: 1rem;
+      font-weight: 700;
+      letter-spacing: .08em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: .3rem;
+    }
+    #verdict-text {
+      font-size: 1.45rem;
+      font-weight: 700;
+      font-family: var(--mono);
+      color: var(--muted);
+      transition: color .4s;
+    }
+    #verdict-sub {
+      font-size: .8rem;
+      color: var(--muted);
+      margin-top: .25rem;
+    }
+    .threshold-note {
+      font-family: var(--mono);
+      font-size: .7rem;
+      color: var(--muted);
+      margin-top: .5rem;
+    }
+    .threshold-note span { color: var(--accent); }
+
+    /* ─── Section ─── */
+    .section-label {
+      display: flex;
+      align-items: center;
+      gap: .75rem;
+      margin: 2rem 0 .9rem;
+      font-family: var(--mono);
+      font-size: .7rem;
+      letter-spacing: .2em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+    .section-label::before {
+      content: '';
+      display: block;
+      height: 1px;
+      width: 24px;
+      background: var(--accent);
+    }
+    .section-label::after {
+      content: '';
+      flex: 1;
+      height: 1px;
+      background: var(--border);
+    }
+
+    /* ─── Input fields ─── */
+    .input-row {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+      gap: 1rem;
+      margin-bottom: 1.25rem;
+    }
+    .field-group label {
+      display: block;
+      font-size: .72rem;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: .4rem;
+    }
+    .field-group input[type="number"],
+    .field-group input[type="text"] {
+      width: 100%;
+      background: #111820;
+      border: 1px solid var(--border);
+      color: #fff;
+      font-family: var(--mono);
+      font-size: .95rem;
+      padding: .55rem .8rem;
+      border-radius: 3px;
+      outline: none;
+      transition: border-color .2s;
+    }
+    .field-group input:focus {
+      border-color: var(--accent);
+    }
+
+    /* ─── Checklist items ─── */
+    .check-item {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 1.1rem 1.25rem;
+      margin-bottom: .75rem;
+      display: flex;
+      align-items: flex-start;
+      gap: 1rem;
+      cursor: pointer;
+      transition: border-color .2s, background .2s;
+      position: relative;
+      overflow: hidden;
+    }
+    .check-item::before {
+      content: '';
+      position: absolute;
+      left: 0; top: 0; bottom: 0;
+      width: 3px;
+      background: var(--border);
+      transition: background .2s;
+    }
+    .check-item:hover { border-color: #2a3a4a; }
+    .check-item.checked { background: #0d1e14; border-color: #1a3a24; }
+    .check-item.checked::before { background: var(--pass); }
+    .check-item.danger { background: #1a0d10; border-color: #3a1a1e; }
+    .check-item.danger::before { background: var(--accent2); }
+    .check-item.danger.checked { background: #1a0d10; border-color: #3a1a1e; }
+    .check-item.danger.checked::before { background: var(--accent2); }
+
+    /* custom checkbox */
+    .cb-wrap {
+      position: relative;
+      width: 22px;
+      height: 22px;
+      flex-shrink: 0;
+      margin-top: 1px;
+    }
+    .cb-wrap input[type="checkbox"] {
+      opacity: 0;
+      position: absolute;
+      inset: 0;
+      cursor: pointer;
+      width: 100%;
+      height: 100%;
+      z-index: 2;
+    }
+    .cb-box {
+      width: 22px;
+      height: 22px;
+      border: 2px solid var(--muted);
+      border-radius: 2px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: border-color .2s, background .2s;
+      pointer-events: none;
+    }
+    .cb-wrap input:checked ~ .cb-box {
+      border-color: var(--pass);
+      background: rgba(0,230,118,.15);
+    }
+    .check-item.danger .cb-wrap input:checked ~ .cb-box {
+      border-color: var(--accent2);
+      background: rgba(255,61,113,.15);
+    }
+    .cb-tick {
+      width: 12px;
+      height: 12px;
+      stroke: var(--pass);
+      fill: none;
+      stroke-width: 2.5;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      opacity: 0;
+      transform: scale(.6);
+      transition: opacity .2s, transform .2s;
+    }
+    .check-item.danger .cb-tick { stroke: var(--accent2); }
+    .cb-wrap input:checked ~ .cb-box .cb-tick {
+      opacity: 1;
+      transform: scale(1);
+    }
+
+    .check-content { flex: 1; }
+    .check-title {
+      font-size: .92rem;
+      font-weight: 600;
+      color: var(--text);
+      line-height: 1.3;
+    }
+    .check-desc {
+      font-size: .78rem;
+      color: var(--muted);
+      margin-top: .3rem;
+      line-height: 1.5;
+    }
+    .check-badge {
+      font-family: var(--mono);
+      font-size: .65rem;
+      padding: .15rem .5rem;
+      border-radius: 2px;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .badge-safe {
+      background: rgba(0,230,118,.1);
+      color: var(--pass);
+      border: 1px solid rgba(0,230,118,.3);
+    }
+    .badge-risk {
+      background: rgba(255,61,113,.1);
+      color: var(--accent2);
+      border: 1px solid rgba(255,61,113,.3);
+    }
+    .badge-warn {
+      background: rgba(255,170,0,.1);
+      color: var(--warn);
+      border: 1px solid rgba(255,170,0,.3);
+    }
+
+    /* ─── Dynamic warnings ─── */
+    .auto-flag {
+      font-family: var(--mono);
+      font-size: .72rem;
+      color: var(--accent2);
+      margin-top: .3rem;
+      display: none;
+    }
+    .auto-flag.show { display: block; }
+
+    /* ─── CTA button ─── */
+    .cta-wrap { text-align: center; margin-top: 2.5rem; }
+    #evaluate-btn {
+      font-family: var(--mono);
+      font-size: .9rem;
+      letter-spacing: .15em;
+      text-transform: uppercase;
+      background: transparent;
+      color: var(--accent);
+      border: 1px solid var(--accent);
+      padding: .85rem 3rem;
+      border-radius: 3px;
+      cursor: pointer;
+      position: relative;
+      overflow: hidden;
+      transition: color .25s, background .25s;
+    }
+    #evaluate-btn::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: var(--accent);
+      transform: translateX(-101%);
+      transition: transform .25s;
+    }
+    #evaluate-btn:hover { color: #000; }
+    #evaluate-btn:hover::before { transform: translateX(0); }
+    #evaluate-btn span { position: relative; z-index: 1; }
+
+    /* ─── Result banner ─── */
+    #result-banner {
+      display: none;
+      border-radius: 4px;
+      padding: 1.5rem 1.75rem;
+      margin-top: 2rem;
+      border: 1px solid;
+      text-align: center;
+    }
+    #result-banner.show { display: block; }
+    #result-banner.go {
+      background: rgba(0,230,118,.07);
+      border-color: rgba(0,230,118,.4);
+    }
+    #result-banner.no-go {
+      background: rgba(255,61,113,.07);
+      border-color: rgba(255,61,113,.4);
+    }
+    #result-banner.caution {
+      background: rgba(255,170,0,.07);
+      border-color: rgba(255,170,0,.4);
+    }
+    #result-title {
+      font-size: 2rem;
+      font-weight: 900;
+      font-family: var(--mono);
+      letter-spacing: .05em;
+    }
+    .go #result-title { color: var(--pass); }
+    .no-go #result-title { color: var(--accent2); }
+    .caution #result-title { color: var(--warn); }
+    #result-msg {
+      font-size: .9rem;
+      color: var(--muted);
+      margin-top: .5rem;
+    }
+
+    /* ─── Reset ─── */
+    #reset-btn {
+      background: none;
+      border: none;
+      color: var(--muted);
+      font-family: var(--mono);
+      font-size: .72rem;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+      cursor: pointer;
+      margin-top: 1.5rem;
+      text-decoration: underline;
+      display: block;
+      margin-left: auto;
+      margin-right: auto;
+    }
+    #reset-btn:hover { color: var(--text); }
+
+    /* ─── Footer ─── */
+    footer {
+      text-align: center;
+      margin-top: 4rem;
+      font-family: var(--mono);
+      font-size: .65rem;
+      color: var(--muted);
+      letter-spacing: .15em;
+      text-transform: uppercase;
+    }
+
+    /* ─── Animations ─── */
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(16px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+    .check-item { animation: fadeUp .35s ease both; }
+    .check-item:nth-child(1)  { animation-delay: .05s }
+    .check-item:nth-child(2)  { animation-delay: .09s }
+    .check-item:nth-child(3)  { animation-delay: .13s }
+    .check-item:nth-child(4)  { animation-delay: .17s }
+    .check-item:nth-child(5)  { animation-delay: .21s }
+    .check-item:nth-child(6)  { animation-delay: .25s }
+    .check-item:nth-child(7)  { animation-delay: .29s }
+    .check-item:nth-child(8)  { animation-delay: .33s }
+    .check-item:nth-child(9)  { animation-delay: .37s }
+    .check-item:nth-child(10) { animation-delay: .41s }
+
+    /* progress bar */
+    #progress-bar-wrap {
+      height: 3px;
+      background: var(--border);
+      border-radius: 2px;
+      margin-bottom: 2rem;
+      overflow: hidden;
+    }
+    #progress-bar {
+      height: 100%;
+      width: 0%;
+      background: var(--accent);
+      transition: width .4s, background .4s;
+      border-radius: 2px;
+    }
+
+    /* responsive */
+    @media (max-width: 600px) {
+      #score-card { flex-direction: column; align-items: flex-start; gap: 1rem; }
+    }
+  </style>
+</head>
+<body>
+
+<div class="wrapper">
+
+  <!-- Header -->
+  <header>
+    <div class="logo-tag">Pre-Trade Protocol</div>
+    <h1>Trade<span>Gate</span></h1>
+    <p>Complete the checklist before placing any trade. Minimum score: <strong style="color:var(--accent)">7 / 10</strong> to proceed.</p>
+  </header>
+
+  <!-- Live Score Card -->
+  <div id="score-card">
+    <div class="score-circle">
+      <svg viewBox="0 0 100 100" width="100" height="100">
+        <circle class="score-track" cx="50" cy="50" r="45"/>
+        <circle id="score-ring"    cx="50" cy="50" r="45"/>
+      </svg>
+      <div class="score-label">
+        <span id="score-number">0</span>
+        <span id="score-total">/ 10</span>
+      </div>
+    </div>
+    <div class="score-meta">
+      <h2>Current Verdict</h2>
+      <div id="verdict-text">—</div>
+      <div id="verdict-sub">Answer all questions to get your verdict.</div>
+      <div class="threshold-note">Pass threshold: <span>≥ 7 / 10</span></div>
+    </div>
+  </div>
+
+  <!-- Progress Bar -->
+  <div id="progress-bar-wrap"><div id="progress-bar"></div></div>
+
+  <!-- ── Section 1: Session Stats ── -->
+  <div class="section-label">Session Stats</div>
+  <div class="input-row">
+    <div class="field-group">
+      <label>Trades placed today</label>
+      <input type="number" id="inp-trades" min="0" placeholder="e.g. 3" oninput="handleInputChange()"/>
+      <div class="auto-flag" id="flag-trades">⚠ High trade count — fatigue risk. Stop.</div>
+    </div>
+    <div class="field-group">
+      <label>Trades lost today</label>
+      <input type="number" id="inp-losses" min="0" placeholder="e.g. 2" oninput="handleInputChange()"/>
+      <div class="auto-flag" id="flag-losses">⚠ Too many consecutive losses. Step away.</div>
+    </div>
+    <div class="field-group">
+      <label>Total P&L lost today ($)</label>
+      <input type="number" id="inp-pnl" min="0" placeholder="e.g. 150" oninput="handleInputChange()"/>
+      <div class="auto-flag" id="flag-pnl">⚠ Daily loss limit at risk. Review your rules.</div>
+    </div>
+    <div class="field-group">
+      <label>Daily loss limit ($)</label>
+      <input type="number" id="inp-limit" min="0" placeholder="e.g. 300" oninput="handleInputChange()"/>
+    </div>
+  </div>
+
+  <!-- ── Section 2: Psychological Checks ── -->
+  <div class="section-label">Psychology &amp; Discipline</div>
+
+  <div class="check-item danger" id="ci-chasing">
+    <div class="cb-wrap">
+      <input type="checkbox" id="chasing"/>
+      <div class="cb-box">
+        <svg class="cb-tick" viewBox="0 0 12 10"><polyline points="1,5 4,9 11,1"/></svg>
+      </div>
+    </div>
+    <div class="check-content">
+      <div class="check-title">I am NOT chasing the market</div>
+      <div class="check-desc">I entered because my setup triggered — not because I feel like I'm missing out or trying to recover a loss. FOMO is not a strategy.</div>
+    </div>
+    <div class="check-badge badge-risk">PSYCHOLOGY</div>
+  </div>
+
+  <div class="check-item danger" id="ci-revenge">
+    <div class="cb-wrap">
+      <input type="checkbox" id="revenge"/>
+      <div class="cb-box">
+        <svg class="cb-tick" viewBox="0 0 12 10"><polyline points="1,5 4,9 11,1"/></svg>
+      </div>
+    </div>
+    <div class="check-content">
+      <div class="check-title">I am NOT revenge trading</div>
+      <div class="check-desc">I am not placing this trade to "get back" money I lost. Revenge trading always makes losses worse. Each trade is independent.</div>
+    </div>
+    <div class="check-badge badge-risk">PSYCHOLOGY</div>
+  </div>
+
+  <div class="check-item danger" id="ci-hyper">
+    <div class="cb-wrap">
+      <input type="checkbox" id="hyper"/>
+      <div class="cb-box">
+        <svg class="cb-tick" viewBox="0 0 12 10"><polyline points="1,5 4,9 11,1"/></svg>
+      </div>
+    </div>
+    <div class="check-content">
+      <div class="check-title">I am NOT hyper / greedy</div>
+      <div class="check-desc">I am not assuming the market can only go one way. I acknowledge I could be wrong. Overconfidence kills accounts faster than bad strategies.</div>
+    </div>
+    <div class="check-badge badge-risk">PSYCHOLOGY</div>
+  </div>
+
+  <div class="check-item danger" id="ci-opposite">
+    <div class="cb-wrap">
+      <input type="checkbox" id="opposite"/>
+      <div class="cb-box">
+        <svg class="cb-tick" viewBox="0 0 12 10"><polyline points="1,5 4,9 11,1"/></svg>
+      </div>
+    </div>
+    <div class="check-content">
+      <div class="check-title">I am NOT trading against the trend</div>
+      <div class="check-desc">My trade direction aligns with the dominant trend on my primary timeframe. If I'm counter-trend, I have a clear, documented reason and a tight stop.</div>
+    </div>
+    <div class="check-badge badge-risk">TREND</div>
+  </div>
+
+  <!-- ── Section 3: Setup & Risk ── -->
+  <div class="section-label">Setup Quality &amp; Risk Management</div>
+
+  <div class="check-item" id="ci-setup">
+    <div class="cb-wrap">
+      <input type="checkbox" id="setup"/>
+      <div class="cb-box">
+        <svg class="cb-tick" viewBox="0 0 12 10"><polyline points="1,5 4,9 11,1"/></svg>
+      </div>
+    </div>
+    <div class="check-content">
+      <div class="check-title">My setup is in my trading plan</div>
+      <div class="check-desc">This pattern / signal exists in my written strategy. I am not improvising or rationalising a trade that doesn't meet my criteria.</div>
+    </div>
+    <div class="check-badge badge-safe">SETUP</div>
+  </div>
+
+  <div class="check-item" id="ci-sl">
+    <div class="cb-wrap">
+      <input type="checkbox" id="sl"/>
+      <div class="cb-box">
+        <svg class="cb-tick" viewBox="0 0 12 10"><polyline points="1,5 4,9 11,1"/></svg>
+      </div>
+    </div>
+    <div class="check-content">
+      <div class="check-title">My stop-loss is set &amp; accepted</div>
+      <div class="check-desc">I know exactly where I'm wrong and the stop is placed. I have mentally accepted that this money is already gone — the trade either works or it doesn't.</div>
+    </div>
+    <div class="check-badge badge-safe">RISK</div>
+  </div>
+
+  <div class="check-item" id="ci-rr">
+    <div class="cb-wrap">
+      <input type="checkbox" id="rr"/>
+      <div class="cb-box">
+        <svg class="cb-tick" viewBox="0 0 12 10"><polyline points="1,5 4,9 11,1"/></svg>
+      </div>
+    </div>
+    <div class="check-content">
+      <div class="check-title">Risk:Reward is at least 1:2</div>
+      <div class="check-desc">My potential profit is at least twice my potential loss. Trades with poor R:R erode an edge over time even with a high win rate.</div>
+    </div>
+    <div class="check-badge badge-safe">R:R</div>
+  </div>
+
+  <div class="check-item" id="ci-size">
+    <div class="cb-wrap">
+      <input type="checkbox" id="size"/>
+      <div class="cb-box">
+        <svg class="cb-tick" viewBox="0 0 12 10"><polyline points="1,5 4,9 11,1"/></svg>
+      </div>
+    </div>
+    <div class="check-content">
+      <div class="check-title">My position size is correct — not oversized</div>
+      <div class="check-desc">I am risking my standard % per trade (e.g. 1–2%). I have not inflated size to "make back losses faster." If uncertain, I will reduce size by 50%.</div>
+    </div>
+    <div class="check-badge badge-warn">SIZING</div>
+  </div>
+
+  <div class="check-item" id="ci-news">
+    <div class="cb-wrap">
+      <input type="checkbox" id="news"/>
+      <div class="cb-box">
+        <svg class="cb-tick" viewBox="0 0 12 10"><polyline points="1,5 4,9 11,1"/></svg>
+      </div>
+    </div>
+    <div class="check-content">
+      <div class="check-title">No major news event in the next 30 minutes</div>
+      <div class="check-desc">I have checked the economic calendar. I am not entering just before a high-impact event that could invalidate my setup instantly.</div>
+    </div>
+    <div class="check-badge badge-safe">CONTEXT</div>
+  </div>
+
+  <div class="check-item" id="ci-calm">
+    <div class="cb-wrap">
+      <input type="checkbox" id="calm"/>
+      <div class="cb-box">
+        <svg class="cb-tick" viewBox="0 0 12 10"><polyline points="1,5 4,9 11,1"/></svg>
+      </div>
+    </div>
+    <div class="check-content">
+      <div class="check-title">I am calm &amp; in the right headspace</div>
+      <div class="check-desc">I am not stressed, tired, distracted, or emotionally charged. My mental state is neutral. A bad day in life = a bad day to trade.</div>
+    </div>
+    <div class="check-badge badge-safe">MINDSET</div>
+  </div>
+
+  <!-- Evaluate button -->
+  <div class="cta-wrap">
+    <button id="evaluate-btn" onclick="runVerdict()">
+      <span>→ Submit &amp; Get Verdict</span>
+    </button>
+  </div>
+
+  <!-- Result banner -->
+  <div id="result-banner">
+    <div id="result-title"></div>
+    <div id="result-msg"></div>
+  </div>
+
+  <button id="reset-btn" onclick="resetAll()">↺ Reset Checklist</button>
+
+  <footer>TradeGate v1.0 &nbsp;·&nbsp; For disciplined traders only</footer>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+  const CHECKS = ['chasing','revenge','hyper','opposite','setup','sl','rr','size','news','calm'];
+  const THRESHOLD = 7;
+  const CIRC = 2 * Math.PI * 45;
+
+  // Wire up each check-item row: clicking anywhere on the row toggles its checkbox
+  document.addEventListener('DOMContentLoaded', function () {
+    CHECKS.forEach(function(id) {
+      const row = document.getElementById('ci-' + id);
+      const cb  = document.getElementById(id);
+
+      // Init dash
+      document.getElementById('score-ring').style.strokeDasharray  = CIRC;
+      document.getElementById('score-ring').style.strokeDashoffset = CIRC;
+
+      row.addEventListener('click', function(e) {
+        // If user clicked directly on the checkbox, let the browser handle the check state,
+        // then update UI. If they clicked elsewhere on the row, manually toggle.
+        if (e.target !== cb) {
+          cb.checked = !cb.checked;
+        }
+        row.classList.toggle('checked', cb.checked);
+        refreshScore();
+      });
+    });
+
+    // Input fields
+    ['inp-trades','inp-losses','inp-pnl','inp-limit'].forEach(function(id) {
+      document.getElementById(id).addEventListener('input', function() {
+        handleInputChange();
+      });
+    });
+
+    // Submit button
+    document.getElementById('evaluate-btn').addEventListener('click', runVerdict);
+
+    // Reset button
+    document.getElementById('reset-btn').addEventListener('click', resetAll);
+  });
+
+  function refreshScore() {
+    let score = 0;
+    CHECKS.forEach(function(id) {
+      if (document.getElementById(id).checked) score++;
+    });
+
+    const trades = parseInt(document.getElementById('inp-trades').value) || 0;
+    const losses = parseInt(document.getElementById('inp-losses').value) || 0;
+    const pnl    = parseFloat(document.getElementById('inp-pnl').value)  || 0;
+    const limit  = parseFloat(document.getElementById('inp-limit').value)|| 0;
+
+    let penalty = 0;
+    if (trades >= 6)                        penalty++;
+    if (losses >= 3)                        penalty++;
+    if (limit > 0 && pnl >= limit * 0.75)  penalty++;
+
+    const final = Math.max(0, Math.min(10, score - penalty));
+
+    // Ring
+    const ring  = document.getElementById('score-ring');
+    const numEl = document.getElementById('score-number');
+    ring.style.strokeDashoffset = CIRC - (final / 10) * CIRC;
+    numEl.textContent = final;
+
+    const color = final >= THRESHOLD ? 'var(--pass)' : final >= 5 ? 'var(--warn)' : 'var(--accent2)';
+    ring.style.stroke  = color;
+    numEl.style.color  = color;
+
+    // Verdict live
+    const vt = document.getElementById('verdict-text');
+    const vs = document.getElementById('verdict-sub');
+    if (final >= THRESHOLD) {
+      vt.textContent = 'LOOKING GOOD';   vt.style.color = 'var(--pass)';
+      vs.textContent = 'Conditions favour placing the trade.';
+    } else if (final >= 5) {
+      vt.textContent = 'BORDERLINE';     vt.style.color = 'var(--warn)';
+      vs.textContent = 'Address the red flags before entering.';
+    } else {
+      vt.textContent = 'DO NOT TRADE';   vt.style.color = 'var(--accent2)';
+      vs.textContent = 'Too many rules violated. Stand down.';
+    }
+
+    // Progress bar
+    const answered = CHECKS.filter(function(id){ return document.getElementById(id).checked; }).length;
+    const pb = document.getElementById('progress-bar');
+    pb.style.width      = (answered / CHECKS.length * 100) + '%';
+    pb.style.background = color;
+
+    return final;
+  }
+
+  function handleInputChange() {
+    const trades = parseInt(document.getElementById('inp-trades').value) || 0;
+    const losses = parseInt(document.getElementById('inp-losses').value) || 0;
+    const pnl    = parseFloat(document.getElementById('inp-pnl').value)  || 0;
+    const limit  = parseFloat(document.getElementById('inp-limit').value)|| 0;
+
+    setFlag('flag-trades', trades >= 6);
+    setFlag('flag-losses', losses >= 3);
+    setFlag('flag-pnl',    limit > 0 && pnl >= limit * 0.75);
+
+    refreshScore();
+  }
+
+  function setFlag(id, show) {
+    document.getElementById(id).classList.toggle('show', show);
+  }
+
+  function runVerdict() {
+    const score  = refreshScore();
+    const banner = document.getElementById('result-banner');
+    const title  = document.getElementById('result-title');
+    const msg    = document.getElementById('result-msg');
+
+    banner.classList.remove('go','no-go','caution');
+    banner.classList.add('show');
+
+    if (score >= THRESHOLD) {
+      banner.classList.add('go');
+      title.textContent = '✓ CLEAR TO TRADE';
+      msg.textContent   = 'Score ' + score + '/10 — Your checklist passes the threshold. Enter with discipline. Respect your stop.';
+    } else if (score >= 5) {
+      banner.classList.add('caution');
+      title.textContent = '⚠ PROCEED WITH CAUTION';
+      msg.textContent   = 'Score ' + score + '/10 — You\'re close but not there yet. Consider reducing size by 50% or skipping this trade.';
+    } else {
+      banner.classList.add('no-go');
+      title.textContent = '✕ DO NOT PLACE THIS TRADE';
+      msg.textContent   = 'Score ' + score + '/10 — Too many rules violated. Walk away. Protect your capital. Another setup will come.';
+    }
+
+    banner.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+
+  function resetAll() {
+    CHECKS.forEach(function(id) {
+      document.getElementById(id).checked = false;
+      document.getElementById('ci-' + id).classList.remove('checked');
+    });
+    ['inp-trades','inp-losses','inp-pnl','inp-limit'].forEach(function(id) {
+      document.getElementById(id).value = '';
+    });
+    ['flag-trades','flag-losses','flag-pnl'].forEach(function(id) {
+      setFlag(id, false);
+    });
+    const ring = document.getElementById('score-ring');
+    ring.style.strokeDashoffset = CIRC;
+    ring.style.stroke           = 'var(--accent)';
+    document.getElementById('score-number').textContent  = '0';
+    document.getElementById('score-number').style.color  = '#fff';
+    document.getElementById('verdict-text').textContent  = '—';
+    document.getElementById('verdict-text').style.color  = 'var(--muted)';
+    document.getElementById('verdict-sub').textContent   = 'Answer all questions to get your verdict.';
+    document.getElementById('progress-bar').style.width  = '0%';
+    document.getElementById('result-banner').className   = '';
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+</script>
+</body>
+</html>
